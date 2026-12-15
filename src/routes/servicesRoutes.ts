@@ -4,6 +4,9 @@ import {
   getAllServices,
   getServiceById,
   createService,
+  getMyServices,
+  updateService,
+  deleteService,
 } from "../controllers/servicesController.js";
 
 import {
@@ -23,7 +26,29 @@ router.post(
   requireRole("vendor"),
   createService,
 );
+// Vendor: Get all services belonging to the logged-in vendor.
+router.get(
+  "/my-services",
+  authenticate,
+  requireRole("vendor"),
+  getMyServices,
+);
 
+// Vendor: Update an owned service.
+router.patch(
+  "/:id",
+  authenticate,
+  requireRole("vendor"),
+  updateService,
+);
+
+// Vendor: Delete an owned service.
+router.delete(
+  "/:id",
+  authenticate,
+  requireRole("vendor"),
+  deleteService,
+);
 // Public: Get one service by ID.
 router.get("/:id", getServiceById);
 

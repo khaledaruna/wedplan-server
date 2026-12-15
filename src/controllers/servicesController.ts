@@ -3,7 +3,6 @@ import { ObjectId } from "mongodb";
 import { connectDB } from "../config/db.js";
 import type { Service } from "../types/service.js";
 import { COLLECTIONS } from "../config/collections.js";
-import { authenticate, requireRole } from "../middleware/authenticate.js";
 // 1. GET all approved services
 export const getAllServices = async (req: Request, res: Response) => {
   try {
@@ -165,6 +164,199 @@ export const createService = async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       message: "Failed to create service.",
+    });
+  }
+};
+// 4. GET services belonging to the logged-in vendor.
+export const getMyServices = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    if (!req.auth) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
+    }
+
+    const db = await connectDB();
+
+    const services = await db
+      .collection<Service>(COLLECTIONS.SERVICES)
+      .find({
+        vendorId: req.auth.userId,
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.status(200).json({
+      success: true,
+      message: "Your services retrieved successfully.",
+      data: services,
+    });
+  } catch (error) {
+    console.error("Get vendor services error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to retrieve your services.",
+    });
+  }
+};
+// 5. UPDATE a service owned by the logged-in vendor.
+export const updateService = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    if (!req.auth) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
+    }
+
+    const { id } = req.params;
+
+    if (typeof id !== "string" || !/^[0-9a-fA-F]{24}$/.test(id)) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid service ID.",
+      });
+      return;
+    }
+
+    const {
+      serviceName,
+      category,
+      description,
+      price,
+      location,
+      images,
+    } = req.body ?? {};
+
+    if (
+      typeof serviceName !== "string" ||
+      !serviceName.trim() ||
+      typeof category !== "string" ||
+      !category.trim() ||
+      typeof description !== "string" ||
+      !description.trim() ||
+      typeof location !== "string" ||
+      !location.trim() ||
+      typeof price !== "number" ||
+      !Number.isFinite(price) ||
+      price <= 0 ||
+      !Array.isArray(images) ||
+      !images.every(
+        (image: unknown) =>
+          typeof image === "string" && image.trim().length > 0,
+      )
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Please provide valid service information.",
+      });
+      return;
+    }
+
+    const db = await connectDB();
+
+    const result = await db.collection<Service>(
+      COLLECTIONS.SERVICES,
+    ).updateOne(
+      {
+        _id: new ObjectId(id),
+        vendorId: req.auth.userId,
+      },
+      {
+        $set: {
+          serviceName: serviceName.trim(),
+          category: category.trim(),
+          description: description.trim(),
+          price,
+          location: location.trim(),
+          images: images.map((image: string) => image.trim()),
+          status: "pending", // Reset status to pending for re-approval.
+        },
+      },
+    );
+
+    if (result.matchedCount === 0) {
+      res.status(404).json({
+        success: false,
+        message: "Service not found or you do not own this service.",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Service updated successfully.",
+    });
+  } catch (error) {
+    console.error("Update service error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to update service.",
+    });
+  }
+};
+// 6. DELETE a service owned by the logged-in vendor.
+export const deleteService = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    if (!req.auth) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
+    }
+
+    const  id  = req.params.id;
+
+    if (typeof id !== "string" || !/^[0-9a-fA-F]{24}$/.test(id)) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid service ID.",
+      });
+      return;
+    }
+
+    const db = await connectDB();
+
+    const result = await db.collection<Service>(
+      COLLECTIONS.SERVICES,
+    ).deleteOne({
+      _id: new ObjectId(id),
+      vendorId: req.auth.userId,
+    });
+
+    if (result.deletedCount === 0) {
+      res.status(404).json({
+        success: false,
+        message: "Service not found or you do not own this service.",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Service deleted successfully.",
+    });
+  } catch (error) {
+    console.error("Delete service error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to delete service.",
     });
   }
 };

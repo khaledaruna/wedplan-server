@@ -5,13 +5,14 @@ import dotenv from "dotenv";
 
 import { connectDB } from "./config/db.js";
 import servicesRoutes from "./routes/servicesRoutes.js";
+import bookingsRoutes from "./routes/bookingsRoutes.js";
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// 1. CORS must run before routes.
+// 1. Configure CORS before registering routes.
 app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:3000",
@@ -19,14 +20,14 @@ app.use(
   }),
 );
 
-// 2. Parse JSON request bodies.
+// 2. Parse incoming JSON.
 app.use(express.json());
 
 // 3. Register API routes.
 app.use("/api/services", servicesRoutes);
+app.use("/api/bookings", bookingsRoutes);
 
-
-// 4. Health check.
+// 4. API health check.
 app.get("/", (_req, res) => {
   res.status(200).json({
     success: true,
@@ -34,7 +35,7 @@ app.get("/", (_req, res) => {
   });
 });
 
-// 5. Start server after MongoDB connects.
+// 5. Connect to MongoDB before starting Express.
 const startServer = async () => {
   try {
     await connectDB();

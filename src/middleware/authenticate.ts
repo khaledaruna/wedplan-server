@@ -17,7 +17,9 @@ function getJWKS() {
   }
 
   if (!jwks) {
-    jwks = createRemoteJWKSet(new URL(jwksUrl));
+    jwks = createRemoteJWKSet(new URL(jwksUrl), {
+      timeoutDuration: 15000,
+    });
   }
 
   return jwks;
