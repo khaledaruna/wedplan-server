@@ -2,7 +2,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-
+import adminRoutes from "./routes/adminRoutes.js";
 import { connectDB } from "./config/db.js";
 import servicesRoutes from "./routes/servicesRoutes.js";
 import bookingsRoutes from "./routes/bookingsRoutes.js";
@@ -26,7 +26,7 @@ app.use(express.json());
 // 3. Register API routes.
 app.use("/api/services", servicesRoutes);
 app.use("/api/bookings", bookingsRoutes);
-
+app.use("/api/admin", adminRoutes);
 // 4. API health check.
 app.get("/", (_req, res) => {
   res.status(200).json({
