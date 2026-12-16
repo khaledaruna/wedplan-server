@@ -109,6 +109,7 @@ const reviewService = async (
       {
         $set: {
           status,
+          isActive: status === "approved",
           reviewedAt: new Date(),
         },
       },

@@ -123,6 +123,7 @@ export const createService = async (req: Request, res: Response) => {
     const activeServiceCount = await servicesCollection.countDocuments({
       vendorId: req.auth.userId,
       isActive: true,
+      status: { $in: ["pending", "approved"] },
     });
 
     // Free plan limit: 3 active services.
