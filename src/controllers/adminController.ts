@@ -1,4 +1,3 @@
-
 import type { Request, Response } from "express";
 import { ObjectId } from "mongodb";
 import { connectDB } from "../config/db.js";
@@ -7,7 +6,6 @@ import type { Service } from "../types/service.js";
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
 
-// Helper: validate MongoDB service ID.
 const getServiceId = (
   rawId: string | string[] | undefined,
 ): ObjectId | null => {
@@ -20,7 +18,7 @@ const getServiceId = (
   return new ObjectId(id);
 };
 
-// 1. Admin: Get all services.
+// Admin: Get all services.
 export const getAllAdminServices = async (
   _req: Request,
   res: Response,
@@ -41,7 +39,6 @@ export const getAllAdminServices = async (
     });
   } catch (error) {
     console.error("Admin get all services error:", error);
-
     res.status(500).json({
       success: false,
       message: "Failed to retrieve services.",
@@ -49,7 +46,7 @@ export const getAllAdminServices = async (
   }
 };
 
-// 2. Admin: Get pending services.
+// Admin: Get pending services.
 export const getPendingServices = async (
   _req: Request,
   res: Response,
@@ -70,10 +67,9 @@ export const getPendingServices = async (
     });
   } catch (error) {
     console.error("Admin get pending services error:", error);
-
     res.status(500).json({
       success: false,
-      message: "Failed to retrieve pending services.",
+      message: "Failed to retrieve services.",
     });
   }
 };
@@ -96,16 +92,12 @@ const reviewService = async (
     }
 
     const db = await connectDB();
-
     const servicesCollection = db.collection<Service>(
       COLLECTIONS.SERVICES,
     );
 
     const result = await servicesCollection.updateOne(
-      {
-        _id: serviceId,
-        status: "pending",
-      },
+      { _id: serviceId, status: "pending" },
       {
         $set: {
           status,
@@ -141,7 +133,6 @@ const reviewService = async (
     });
   } catch (error) {
     console.error(`Admin ${status} service error:`, error);
-
     res.status(500).json({
       success: false,
       message: `Failed to ${status === "approved" ? "approve" : "reject"} service.`,
@@ -149,7 +140,6 @@ const reviewService = async (
   }
 };
 
-// 3. Admin: Approve a pending service.
 export const approveService = async (
   req: Request,
   res: Response,
@@ -157,10 +147,143 @@ export const approveService = async (
   await reviewService(req, res, "approved");
 };
 
-// 4. Admin: Reject a pending service.
 export const rejectService = async (
   req: Request,
   res: Response,
 ) => {
   await reviewService(req, res, "rejected");
+};
+
+// Admin: List customers and vendors.
+export const getAllAdminUsers = async (
+  _req: Request,
+  res: Response,
+) => {
+  try {
+    const db = await connectDB();
+
+    const users = await db
+      .collection("user")
+      .find(
+        { role: { $in: ["customer", "vendor"] } },
+        {
+          projection: {
+            name: 1,
+            email: 1,
+            role: 1,
+            image: 1,
+            isBlocked: 1,
+            createdAt: 1,
+          },
+        },
+      )
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    const data = users.map((user) => ({
+      id: String(user._id),
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      image: user.image ?? null,
+      isBlocked: user.isBlocked === true,
+      createdAt: user.createdAt ?? null,
+    }));
+
+    res.status(200).json({
+      success: true,
+      message: "Users retrieved successfully.",
+      data,
+    });
+  } catch (error) {
+    console.error("Admin get users error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to retrieve users.",
+    });
+  }
+};
+
+// Admin: Block or unblock a customer/vendor.
+export const updateUserBlockStatus = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    const userId = req.params.id;
+    const { isBlocked } = req.body;
+
+    if (typeof userId !== "string" || !userId.trim()) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid user ID.",
+      });
+      return;
+    }
+
+    if (typeof isBlocked !== "boolean") {
+      res.status(400).json({
+        success: false,
+        message: "isBlocked must be true or false.",
+      });
+      return;
+    }
+
+    if (userId === req.auth?.userId) {
+      res.status(403).json({
+        success: false,
+        message: "You cannot block your own account.",
+      });
+      return;
+    }
+
+    const db = await connectDB();
+    const usersCollection = db.collection<{
+      _id: string | ObjectId;
+      role: string;
+      isBlocked?: boolean;
+    }>("user");
+
+    const userFilter = ObjectId.isValid(userId)
+      ? { $or: [{ _id: userId }, { _id: new ObjectId(userId) }] }
+      : { _id: userId };
+
+    const targetUser = await usersCollection.findOne(userFilter);
+
+    if (!targetUser) {
+      res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+      return;
+    }
+
+    if (!["customer", "vendor"].includes(targetUser.role)) {
+      res.status(403).json({
+        success: false,
+        message: "Admin accounts cannot be blocked through this endpoint.",
+      });
+      return;
+    }
+
+    await usersCollection.updateOne(
+      userFilter,
+      { $set: { isBlocked } },
+    );
+
+    res.status(200).json({
+      success: true,
+      message: `User ${isBlocked ? "blocked" : "unblocked"} successfully.`,
+      data: {
+        id: userId,
+        isBlocked,
+      },
+    });
+  } catch (error) {
+    console.error("Admin update user status error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to update user status.",
+    });
+  }
 };

@@ -1,5 +1,6 @@
-
 import type { Request, Response, NextFunction } from "express";
+import { ObjectId } from "mongodb";
+import { connectDB } from "../config/db.js";
 import {
   createRemoteJWKSet,
   jwtVerify,
@@ -76,6 +77,32 @@ export const authenticate = async (
       res.status(401).json({
         success: false,
         message: "Invalid authentication token.",
+      });
+      return;
+    }
+
+    const db = await connectDB();
+
+    const userFilter = ObjectId.isValid(userId)
+      ? { $or: [{ _id: userId }, { _id: new ObjectId(userId) }] }
+      : { _id: userId };
+
+    const user = await db
+      .collection<{ _id: string | ObjectId; isBlocked?: boolean }>("user")
+      .findOne(userFilter, { projection: { isBlocked: 1 } });
+
+    if (!user) {
+      res.status(401).json({
+        success: false,
+        message: "User account not found.",
+      });
+      return;
+    }
+
+    if (user.isBlocked === true) {
+      res.status(403).json({
+        success: false,
+        message: "Your account has been blocked. Contact the administrator.",
       });
       return;
     }

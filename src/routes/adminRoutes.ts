@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import {
@@ -6,6 +5,8 @@ import {
   getPendingServices,
   approveService,
   rejectService,
+  getAllAdminUsers,
+  updateUserBlockStatus,
 } from "../controllers/adminController.js";
 
 import {
@@ -15,19 +16,17 @@ import {
 
 const router = Router();
 
-// Every admin endpoint requires an authenticated admin.
+// All admin endpoints require an authenticated admin.
 router.use(authenticate, requireRole("admin"));
 
-// Admin: View all services.
+// Service management.
 router.get("/services", getAllAdminServices);
-
-// Admin: View pending services.
 router.get("/services/pending", getPendingServices);
-
-// Admin: Approve a pending service.
 router.patch("/services/:id/approve", approveService);
-
-// Admin: Reject a pending service.
 router.patch("/services/:id/reject", rejectService);
+
+// User management.
+router.get("/users", getAllAdminUsers);
+router.patch("/users/:id/status", updateUserBlockStatus);
 
 export default router;
