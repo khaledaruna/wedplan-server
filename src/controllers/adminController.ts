@@ -287,3 +287,43 @@ export const updateUserBlockStatus = async (
     });
   }
 };
+// Admin: Retrieve subscription payment transactions.
+export const getAllAdminTransactions = async (
+  _req: Request,
+  res: Response,
+) => {
+  try {
+    const db = await connectDB();
+
+    const transactions = await db
+      .collection(COLLECTIONS.TRANSACTIONS)
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    const data = transactions.map((transaction) => ({
+      id: String(transaction._id),
+      userId: transaction.userId,
+      customerEmail: transaction.customerEmail ?? null,
+      amount: transaction.amount,
+      currency: transaction.currency,
+      status: transaction.status,
+      stripeCheckoutSessionId: transaction.stripeCheckoutSessionId,
+      stripeSubscriptionId: transaction.stripeSubscriptionId,
+      createdAt: transaction.createdAt,
+    }));
+
+    res.status(200).json({
+      success: true,
+      message: "Transactions retrieved successfully.",
+      data,
+    });
+  } catch (error) {
+    console.error("Admin get transactions error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to retrieve transactions.",
+    });
+  }
+};

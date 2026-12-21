@@ -1,14 +1,15 @@
-import { Request, Response } from "express";
-import { ObjectId } from "mongodb";
+import type { Request, Response } from "express";
+import { ObjectId, type Document, type Filter } from "mongodb";
 import { connectDB } from "../config/db.js";
 import type { Service } from "../types/service.js";
 import { COLLECTIONS } from "../config/collections.js";
+
 // 1. GET all approved services
 export const getAllServices = async (req: Request, res: Response) => {
   try {
     const db = await connectDB();
     const services = await db
-      .collection("services")
+      .collection<Service>(COLLECTIONS.SERVICES)
       .find({ status: "approved", isActive: true })
       .toArray();
 
@@ -40,7 +41,7 @@ export const getServiceById = async (req: Request, res: Response) => {
     }
 
     const db = await connectDB();
-    const service = await db.collection("services").findOne({
+    const service = await db.collection<Service>(COLLECTIONS.SERVICES).findOne({
       _id: new ObjectId(id),
       status: "approved",
       isActive: true,
@@ -67,6 +68,7 @@ export const getServiceById = async (req: Request, res: Response) => {
     });
   }
 };
+
 // 3. CREATE a service (vendor only)
 export const createService = async (req: Request, res: Response) => {
   try {
@@ -114,20 +116,35 @@ export const createService = async (req: Request, res: Response) => {
     }
 
     const db = await connectDB();
+    const servicesCollection = db.collection<Service>(COLLECTIONS.SERVICES);
 
-    const servicesCollection = db.collection<Service>(
-      COLLECTIONS.SERVICES,
-    );
+    // Read the subscription directly from the trusted database.
+    const userFilter: Filter<Document> = ObjectId.isValid(req.auth.userId)
+      ? {
+          $or: [
+            { _id: req.auth.userId as unknown as ObjectId },
+            { _id: new ObjectId(req.auth.userId) },
+          ],
+        }
+      : { _id: req.auth.userId as unknown as ObjectId };
 
-    // Check the vendor's active service count.
+    const vendor = await db.collection("user").findOne(userFilter, {
+      projection: { subscription: 1 },
+    });
+
+    const isPremium =
+      vendor?.subscription?.plan === "premium" &&
+      ["active", "trialing"].includes(vendor.subscription.status);
+
+    // Count active services.
     const activeServiceCount = await servicesCollection.countDocuments({
       vendorId: req.auth.userId,
       isActive: true,
       status: { $in: ["pending", "approved"] },
     });
 
-    // Free plan limit: 3 active services.
-    if (activeServiceCount >= 3) {
+    // Only Free vendors have the 3-service limit.
+    if (!isPremium && activeServiceCount >= 3) {
       res.status(403).json({
         success: false,
         message:
@@ -161,18 +178,15 @@ export const createService = async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.error("Create service error:", error);
-
     res.status(500).json({
       success: false,
       message: "Failed to create service.",
     });
   }
 };
+
 // 4. GET services belonging to the logged-in vendor.
-export const getMyServices = async (
-  req: Request,
-  res: Response,
-) => {
+export const getMyServices = async (req: Request, res: Response) => {
   try {
     if (!req.auth) {
       res.status(401).json({
@@ -183,7 +197,6 @@ export const getMyServices = async (
     }
 
     const db = await connectDB();
-
     const services = await db
       .collection<Service>(COLLECTIONS.SERVICES)
       .find({
@@ -199,18 +212,15 @@ export const getMyServices = async (
     });
   } catch (error) {
     console.error("Get vendor services error:", error);
-
     res.status(500).json({
       success: false,
       message: "Failed to retrieve your services.",
     });
   }
 };
+
 // 5. UPDATE a service owned by the logged-in vendor.
-export const updateService = async (
-  req: Request,
-  res: Response,
-) => {
+export const updateService = async (req: Request, res: Response) => {
   try {
     if (!req.auth) {
       res.status(401).json({
@@ -265,26 +275,25 @@ export const updateService = async (
     }
 
     const db = await connectDB();
-
-    const result = await db.collection<Service>(
-      COLLECTIONS.SERVICES,
-    ).updateOne(
-      {
-        _id: new ObjectId(id),
-        vendorId: req.auth.userId,
-      },
-      {
-        $set: {
-          serviceName: serviceName.trim(),
-          category: category.trim(),
-          description: description.trim(),
-          price,
-          location: location.trim(),
-          images: images.map((image: string) => image.trim()),
-          status: "pending", // Reset status to pending for re-approval.
+    const result = await db
+      .collection<Service>(COLLECTIONS.SERVICES)
+      .updateOne(
+        {
+          _id: new ObjectId(id),
+          vendorId: req.auth.userId,
         },
-      },
-    );
+        {
+          $set: {
+            serviceName: serviceName.trim(),
+            category: category.trim(),
+            description: description.trim(),
+            price,
+            location: location.trim(),
+            images: images.map((image: string) => image.trim()),
+            status: "pending", // Reset status to pending for re-approval.
+          },
+        },
+      );
 
     if (result.matchedCount === 0) {
       res.status(404).json({
@@ -300,18 +309,15 @@ export const updateService = async (
     });
   } catch (error) {
     console.error("Update service error:", error);
-
     res.status(500).json({
       success: false,
       message: "Failed to update service.",
     });
   }
 };
+
 // 6. DELETE a service owned by the logged-in vendor.
-export const deleteService = async (
-  req: Request,
-  res: Response,
-) => {
+export const deleteService = async (req: Request, res: Response) => {
   try {
     if (!req.auth) {
       res.status(401).json({
@@ -321,7 +327,7 @@ export const deleteService = async (
       return;
     }
 
-    const  id  = req.params.id;
+    const { id } = req.params;
 
     if (typeof id !== "string" || !/^[0-9a-fA-F]{24}$/.test(id)) {
       res.status(400).json({
@@ -332,13 +338,12 @@ export const deleteService = async (
     }
 
     const db = await connectDB();
-
-    const result = await db.collection<Service>(
-      COLLECTIONS.SERVICES,
-    ).deleteOne({
-      _id: new ObjectId(id),
-      vendorId: req.auth.userId,
-    });
+    const result = await db
+      .collection<Service>(COLLECTIONS.SERVICES)
+      .deleteOne({
+        _id: new ObjectId(id),
+        vendorId: req.auth.userId,
+      });
 
     if (result.deletedCount === 0) {
       res.status(404).json({
@@ -354,7 +359,6 @@ export const deleteService = async (
     });
   } catch (error) {
     console.error("Delete service error:", error);
-
     res.status(500).json({
       success: false,
       message: "Failed to delete service.",

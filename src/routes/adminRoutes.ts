@@ -7,6 +7,7 @@ import {
   rejectService,
   getAllAdminUsers,
   updateUserBlockStatus,
+  getAllAdminTransactions,
 } from "../controllers/adminController.js";
 
 import {
@@ -28,5 +29,6 @@ router.patch("/services/:id/reject", rejectService);
 // User management.
 router.get("/users", getAllAdminUsers);
 router.patch("/users/:id/status", updateUserBlockStatus);
-
+// Payment transaction management.
+router.get("/transactions", getAllAdminTransactions);
 export default router;
