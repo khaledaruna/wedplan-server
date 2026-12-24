@@ -18,11 +18,22 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // 1. Configure CORS.
+const allowedOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:3000",
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error(`CORS blocked this origin: ${origin}`));
+    },
     credentials: true,
-  }),
+  })
 );
 
 // 2. Stripe webhook must receive the original raw request body.
