@@ -52,16 +52,23 @@ export const authenticate = async (
       return;
     }
 
-    const issuer = process.env.AUTH_ISSUER;
-    const audience = process.env.AUTH_AUDIENCE;
+    const issuers = (process.env.AUTH_ISSUER || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
 
-    if (!issuer || !audience) {
+    const audiences = (process.env.AUTH_AUDIENCE || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+
+    if (issuers.length === 0 || audiences.length === 0) {
       throw new Error("JWT issuer or audience is not configured.");
     }
 
     const { payload } = await jwtVerify(token, getJWKS(), {
-      issuer,
-      audience,
+      issuer: issuers,
+      audience: audiences,
       algorithms: ["EdDSA"],
     });
 
