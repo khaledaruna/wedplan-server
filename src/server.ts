@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -17,16 +16,40 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// 1. Configure CORS.
-const allowedOrigins = (process.env.CLIENT_URL || "")
+const normalizeUrl = (url?: string): string =>
+  (url || "").trim().replace(/\/$/, "");
+
+// Keep CLIENT_URL strictly as the live site in .env and Render.
+const liveClientUrl = normalizeUrl(process.env.CLIENT_URL);
+
+// Optional comma-separated extra origins if needed later (e.g. preview deployments).
+const extraOrigins = (process.env.ALLOWED_ORIGINS || "")
   .split(",")
-  .map((origin) => origin.trim().replace(/\/$/, ""))
+  .map((origin) => normalizeUrl(origin))
   .filter(Boolean);
 
+const allowedOrigins = Array.from(
+  new Set([liveClientUrl, "http://localhost:3000", ...extraOrigins].filter(Boolean))
+);
+
+export const getClientBaseUrl = (requestOrigin?: string): string => {
+  const normalizedOrigin = normalizeUrl(requestOrigin);
+
+  if (normalizedOrigin && allowedOrigins.includes(normalizedOrigin)) {
+    return normalizedOrigin;
+  }
+
+  return liveClientUrl || "http://localhost:3000";
+};
+
+// 1. Configure CORS.
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      const normalizedOrigin = normalizeUrl(origin);
+
+      // Allow non-browser requests (webhooks, curl, health checks) and approved origins.
+      if (!normalizedOrigin || allowedOrigins.includes(normalizedOrigin)) {
         return callback(null, true);
       }
 
@@ -41,7 +64,7 @@ app.use(
 app.post(
   "/api/subscriptions/webhook",
   express.raw({ type: "application/json" }),
-  handleStripeWebhook,
+  handleStripeWebhook
 );
 
 // 3. Parse JSON for all other API routes.
@@ -77,4 +100,3 @@ const startServer = async () => {
 };
 
 startServer();
-
