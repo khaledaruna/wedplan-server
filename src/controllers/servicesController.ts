@@ -5,21 +5,74 @@ import type { Service } from "../types/service.js";
 import { COLLECTIONS } from "../config/collections.js";
 
 // 1. GET all approved services
+
+interface PublicVendor {
+  _id: string | ObjectId;
+  name?: string;
+  image?: string | null;
+}
+
 export const getAllServices = async (req: Request, res: Response) => {
   try {
     const db = await connectDB();
+
     const services = await db
       .collection<Service>(COLLECTIONS.SERVICES)
       .find({ status: "approved", isActive: true })
       .toArray();
 
+    const vendorIds = [
+      ...new Set(services.map((service) => service.vendorId)),
+    ];
+
+    const objectIdVendorIds = vendorIds
+      .filter((id) => ObjectId.isValid(id))
+      .map((id) => new ObjectId(id));
+
+    const vendors =
+      vendorIds.length > 0
+        ? await db
+            .collection<PublicVendor>("user")
+            .find(
+              {
+                $or: [
+                  { _id: { $in: vendorIds } },
+                  { _id: { $in: objectIdVendorIds } },
+                ],
+              },
+              {
+                projection: { name: 1, image: 1 },
+              },
+            )
+            .toArray()
+        : [];
+
+    const vendorMap = new Map(
+      vendors.map((vendor) => [
+        String(vendor._id),
+        {
+          name: vendor.name || "Wedding Professional",
+          image: vendor.image || null,
+        },
+      ]),
+    );
+
+    const servicesWithVendors = services.map((service) => ({
+      ...service,
+      vendor: vendorMap.get(service.vendorId) || {
+        name: "Wedding Professional",
+        image: null,
+      },
+    }));
+
     res.status(200).json({
       success: true,
       message: "Services retrieved successfully",
-      data: services,
+      data: servicesWithVendors,
     });
   } catch (error) {
     console.error("Get all services error:", error);
+
     res.status(500).json({
       success: false,
       message: "Failed to retrieve services",

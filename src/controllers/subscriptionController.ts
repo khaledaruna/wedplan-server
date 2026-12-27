@@ -33,8 +33,9 @@ export const createPremiumCheckout = async (
       });
       return;
     }
-
     const clientUrl = process.env.CLIENT_URL;
+
+    console.log("[Checkout] CLIENT_URL value:", JSON.stringify(clientUrl));
 
     if (!clientUrl) {
       throw new Error("CLIENT_URL is not configured.");
