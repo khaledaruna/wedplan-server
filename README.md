@@ -55,24 +55,25 @@ Built with Express 5 and TypeScript, this backend provides authentication verifi
 
 ```text
 src/
-â”œâ”€â”€ config/
-â”‚   â”œâ”€â”€ db.ts
-â”‚   â””â”€â”€ stripe.ts
-â”œâ”€â”€ controllers/
-â”‚   â”œâ”€â”€ adminController.ts
-â”‚   â”œâ”€â”€ bookingsController.ts
-â”‚   â”œâ”€â”€ profileController.ts
-â”‚   â”œâ”€â”€ servicesController.ts
-â”‚   â””â”€â”€ subscriptionController.ts
-â”œâ”€â”€ middleware/
-â”‚   â””â”€â”€ authenticate.ts
-â”œâ”€â”€ routes/
-â”‚   â”œâ”€â”€ adminRoutes.ts
-â”‚   â”œâ”€â”€ bookingsRoutes.ts
-â”‚   â”œâ”€â”€ profileRoutes.ts
-â”‚   â”œâ”€â”€ servicesRoutes.ts
-â”‚   â””â”€â”€ subscriptionRoutes.ts
-â””â”€â”€ server.ts
+├── config/
+│   ├── db.ts
+│   └── stripe.ts
+├── controllers/
+│   ├── adminController.ts
+│   ├── bookingsController.ts
+│   ├── profileController.ts
+│   ├── servicesController.ts
+│   └── subscriptionController.ts
+├── middleware/
+│   └── authenticate.ts
+├── routes/
+│   ├── adminRoutes.ts
+│   ├── bookingsRoutes.ts
+│   ├── profileRoutes.ts
+│   ├── servicesRoutes.ts
+│   └── subscriptionRoutes.ts
+└── server.ts
+```
 
 
 Getting Started
