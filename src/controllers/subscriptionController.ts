@@ -101,8 +101,8 @@ export const createPremiumCheckout = async (
           plan: "premium",
         },
       },
-      success_url: `${baseUrl}/vendor/dashboard?payment=success`,
-      cancel_url: `${baseUrl}/vendor/dashboard?payment=cancelled`,
+      success_url: `${baseUrl}/payment-success`,
+      cancel_url: `${baseUrl}/payment-cancel`,
     });
 
     console.log("[Checkout] Stripe session created:", session.id);
